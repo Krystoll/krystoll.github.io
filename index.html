@@ -1,854 +1,214 @@
 <!doctype html>
 <html lang="ru">
-<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Системная динамика последствий пожаров</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Модель безопасности полётов</title>
 <style>
-/* Layout: расчётный лист модели системной динамики — шаги методики идут вкладками слева направо: данные → связи → проверка → планы */
-:root{
-  --bg:#f2f3f1; --panel:#ffffff; --ink:#1d2322; --muted:#5d6866; --line:#d6dbd8; --soft:#e8ebe9;
-  --ember:#b5441d; --ember-soft:#f6e3da; --steel:#2f5d7c; --ok:#2e7d4f; --warn:#a86a00;
-  --c1:#b5441d; --c2:#2f5d7c; --c3:#2e7d4f; --c4:#7a4f9a; --c5:#a86a00; --c6:#566573; --c7:#17867a;
-  --f-ui:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
-  --f-num:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#141817; --panel:#1c2120; --ink:#e6eae8; --muted:#9aa5a2; --line:#323a38; --soft:#252b2a;
-  --ember:#e2774f; --ember-soft:#3a241b; --steel:#7fb0d3; --ok:#6cc092; --warn:#e0a43c;
-  --c1:#e2774f; --c2:#7fb0d3; --c3:#6cc092; --c4:#b996d8; --c5:#e0a43c; --c6:#a3b0bb; --c7:#4fc4b5; color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#141817; --panel:#1c2120; --ink:#e6eae8; --muted:#9aa5a2; --line:#323a38; --soft:#252b2a;
-  --ember:#e2774f; --ember-soft:#3a241b; --steel:#7fb0d3; --ok:#6cc092; --warn:#e0a43c;
-  --c1:#e2774f; --c2:#7fb0d3; --c3:#6cc092; --c4:#b996d8; --c5:#e0a43c; --c6:#a3b0bb; --c7:#4fc4b5; color-scheme:dark}
-*{box-sizing:border-box}
-body{margin:0}
-[hidden]{display:none!important}
-body{background:var(--bg);color:var(--ink);font-family:var(--f-ui);font-size:15px;line-height:1.45}
-.wrap{max-width:1280px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-bottom:14px;border-bottom:2px solid var(--ink)}
-h1{font-size:clamp(22px,3vw,30px);font-weight:700;margin:0;letter-spacing:-.01em;text-wrap:balance}
-.sub{color:var(--muted);margin:4px 0 0;max-width:78ch}
-.stamp{font-family:var(--f-num);font-size:12px;color:var(--muted);border:1px solid var(--line);padding:6px 10px;border-radius:4px;background:var(--panel)}
-ol.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;list-style:none;padding:0;margin:16px 0 0;counter-reset:s}
-ol.flow li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px 10px 44px;position:relative;font-size:13.5px;color:var(--muted)}
-ol.flow li b{color:var(--ink);display:block;font-weight:600}
-ol.flow li::before{content:counter(s);position:absolute;left:12px;top:10px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700;font-size:12px;display:grid;place-items:center}
-nav.tabs{display:flex;gap:4px;margin:18px 0 18px;overflow-x:auto;border-bottom:1px solid var(--line)}
-nav.tabs button{font:inherit;font-weight:500;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);padding:10px 14px;cursor:pointer;white-space:nowrap}
-nav.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ember)}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--steel);outline-offset:2px}
-.stackcol{display:flex;flex-direction:column;gap:16px;min-width:0}
-.grid{display:grid;grid-template-columns:minmax(290px,360px) minmax(0,1fr);gap:20px;align-items:start}
-@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:16px;min-width:0}
-.card h2{font-size:16px;margin:0 0 6px;font-weight:600}
-.card h2 .f{font-family:var(--f-num);font-weight:400;font-size:12px;color:var(--muted);margin-left:6px}
-.card .lead{color:var(--muted);font-size:13.5px;margin:0 0 12px;max-width:90ch}
-.tbl{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:13px}
-th,td{border-bottom:1px solid var(--line);padding:5px 7px;text-align:left;vertical-align:middle}
-th{font-weight:600;color:var(--muted);font-size:12px}
-td.n,th.n{text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums;white-space:nowrap}
-tr.best td{background:color-mix(in srgb,var(--ok) 12%,transparent)}
-input[type=number],input[type=text],select{font:inherit;font-family:var(--f-num);font-size:13px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:5px 6px;text-align:right;width:100%;min-width:0}
-input[type=text],select{text-align:left;font-family:var(--f-ui)}
-td input[type=number]{width:96px}
-input[type=range]{width:100%;accent-color:var(--ember)}
-.mx{border-collapse:separate;border-spacing:2px;font-size:12px}
-.mx th{font-family:var(--f-num);font-size:11px;text-align:center;padding:2px}
-.mx th.rh{text-align:left;white-space:nowrap}
-.mx td{padding:0}
-.mx button{width:30px;height:26px;border-radius:3px;border:1px solid var(--line);background:var(--bg);color:var(--muted);font-family:var(--f-num);font-size:12px;cursor:pointer}
-.mx button.p{background:color-mix(in srgb,var(--ember) 18%,var(--panel));color:var(--ember);border-color:color-mix(in srgb,var(--ember) 40%,var(--line));font-weight:700}
-.mx button.m{background:color-mix(in srgb,var(--steel) 18%,var(--panel));color:var(--steel);border-color:color-mix(in srgb,var(--steel) 40%,var(--line));font-weight:700}
-.mx td.sep{border-left:2px solid var(--ink)}
-.eqs{font-family:var(--f-num);font-size:12.5px;line-height:1.7;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:12px 14px;overflow-x:auto;white-space:pre;max-height:460px;overflow-y:auto;margin:0}
-.btn{font:inherit;font-weight:500;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:4px;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--ink)}
-.btn:disabled{opacity:.5;cursor:wait}
-.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
-.status{font-size:13px;font-weight:500}
-.status.ok{color:var(--ok)} .status.busy{color:var(--warn)} .status.dirty{color:var(--ember)}
-.pill{display:inline-block;font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px}
-.pill.ok{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
-.pill.bad{background:var(--ember-soft);color:var(--ember)}
-.pill.mid{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
-.kpi{border-left:3px solid var(--line);padding:2px 0 2px 10px}
-.kpi .v{font-family:var(--f-num);font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
-.kpi .k{font-size:12px;color:var(--muted)}
-.chart{width:100%;height:auto;display:block}
-.chart text{fill:var(--muted);font-family:var(--f-ui);font-size:11px}
-.chart .axis{stroke:var(--line)} .chart .grid{stroke:var(--soft)}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:8px}
-.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:3px}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:8px;align-items:center;padding:3px 0;font-size:14px}
-.row:has(select){grid-template-columns:minmax(0,1fr) 190px}
-.row small{display:block;color:var(--muted);font-size:12px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 12px}
-.pgrid label{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:6px;align-items:center;font-size:12.5px}
-.pgrid label span{font-family:var(--f-num)}
-fieldset{border:0;border-top:1px solid var(--line);margin:0;padding:12px 0 4px}
-legend{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ember);padding:0 0 6px}
-footer{margin-top:28px;font-size:12.5px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;max-width:100ch}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-[hidden]{display:none!important}
-a{color:inherit;text-underline-offset:.2em}
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#162934;font:16px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:24px 16px}section,form{background:white;border:1px solid #d4e0e5;border-radius:12px;padding:16px;margin:16px 0}h1{font-size:clamp(1.55rem,4vw,2.4rem)}h2{font-size:1.15rem;margin:0 0 12px}p{line-height:1.45}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}label{display:grid;gap:4px;font-size:.92rem}input,select,button{font:inherit;padding:7px 10px;border:1px solid #a5b7bf;border-radius:6px}button{background:#145670;color:white;cursor:pointer}button+button{margin-left:6px}canvas{width:100%;height:310px;display:block}.scroll{overflow:auto}table{width:100%;border-collapse:collapse}td,th{text-align:right;padding:7px;border-bottom:1px solid #dae4e8}td:first-child,th:first-child{text-align:left}#warning{color:#9b3622}.small{font-size:.9rem}.legend{font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px 14px}
 </style>
-</head>
-<body>
-
-<div class="wrap">
-<header class="top">
-  <div>
-    <h1>Системная динамика последствий пожаров</h1>
-    <p class="sub">Статистика МЧС России за 2015–2022 гг., проверка временной модели и сравнение условных сценариев.</p>
-  </div>
-  <div class="stamp">15 показателей · 5 внешних факторов</div>
-</header>
-
-<nav class="tabs" role="tablist">
-  <button role="tab" id="t-data" aria-selected="true" data-tab="data">Данные</button>
-  <button role="tab" id="t-links" aria-selected="false" data-tab="links">Связи и полиномы</button>
-  <button role="tab" id="t-check" aria-selected="false" data-tab="check">Проверка модели</button>
-  <button role="tab" id="t-plans" aria-selected="false" data-tab="plans">Сравнение планов</button>
-</nav>
-
-<div class="card" style="margin-bottom:16px">
-  <div class="btns" style="justify-content:space-between">
-    <div class="btns"><span class="status ok" id="status" role="status">Подготовка модели…</span></div>
-    <div class="btns"><button class="btn" type="button" id="rebuild">Пересчитать модель</button><button class="btn ghost" type="button" id="resetAll">Вернуть исходные данные</button></div>
-  </div>
-  <p class="note">После изменения статистики или связей нажмите «Пересчитать модель».</p>
+<main>
+<h1>Прогнозирование безопасности полётов</h1>
+<p>Расчёт восьми показателей за 2011–2023 годы. Сравнение годового числа катастроф со статистикой МАК и анализ двух сценариев.</p>
+<form id="form">
+<h2>Параметры модели</h2>
+<p class="small">X₂ = 1 соответствует 28 катастрофам в 2011 году. Для остальных показателей начальные значения 0,5 приняты условно.</p>
+<div id="conditions" class="fields"></div>
+<div class="fields" style="margin-top:12px">
+<label>Множитель контроля F₅<input name="control" type="number" min="0" max="2" step="any" required value="1.10"></label>
+<label>Добавка к начальному X₃<input name="recurrence" type="number" min="0" max="1" step="any" required value="0.10"></label>
 </div>
+<p><button>Рассчитать</button><button type="reset">Сбросить</button><button type="button" id="download">Скачать CSV</button></p>
+<div id="warning" role="alert"></div>
+</form>
+<section><h2>Число катастроф в год</h2><canvas id="comparison" role="img" aria-label="График статистики МАК и трёх сценариев"></canvas><div class="legend" id="comparisonLegend"></div><p id="metrics" class="small"></p></section>
+<section><h2>Динамика X₁–X₈</h2><canvas id="dynamics" role="img" aria-label="График динамики показателей"></canvas><div class="legend" id="dynamicsLegend"></div></section>
+<section><h2>Лепестковая диаграмма</h2><label>Сравнить с 2011 годом<select id="year"></select></label><canvas id="radar" role="img" aria-label="Сравнение восьми показателей за два года"></canvas><div class="legend" id="radarLegend"></div><p class="small">Шкала показывает расчётные значения показателей. Нормативы безопасности не заданы.</p></section>
+<section><h2>Результаты по годам</h2><div class="scroll"><table><thead><tr><th>Год</th><th>МАК</th><th>Базовый</th><th>Контроль</th><th>Повторяемость</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<p class="small">Метод Рунге–Кутты 4-го порядка, h = 1/240, t = (год − 2011) / 12. Результаты показывают чувствительность модели при заданных допущениях.</p>
+</main>
+<script id="model">
+const year = Array.from({length:13}, (_,i)=>2011+i);
+const actual = [28,31,19,26,27,28,32,25,25,23,21,15,15];
+const scale = actual[0];
+const initial = [.5,1,.5,.5,.5,.5,.5,.5];
+const names = ["Подготовка на тренажёрах","Число катастроф","Повторяемость причин","Нарушения инструкций","Доля ВС старше 15 лет","Контроль контрафакта","Доля частных ВС","Персонал метеослужб"];
+const add = (x,k,h)=>x.map((v,i)=>v+h*k[i]);
 
-<!-- TAB 1 -->
-<section id="p-data" class="stackcol">
-  <div class="card"><h2>Общероссийская статистика пожаров</h2>
-    <p class="lead">Ведомственная статистика МЧС России по Российской Федерации. X₁ и X₂ — число людей, X₃–X₁₅ — прямой ущерб в тыс. руб. в ценах соответствующих лет.</p>
-    <div class="tbl"><table id="tRaw"></table></div></div>
-  <div class="card"><h2>Нормированные значения <span class="f">X̃ = X / X_max</span></h2>
-    <p class="lead">Каждый ряд делится на максимум периода подгонки. Для отложенной проверки используются максимумы 2015–2020 гг.</p>
-    <div class="tbl"><table id="tNorm"></table></div></div>
-</section>
+// Правая часть уравнения (3) статьи Асеева и соавторов.
+function derivative(t,x,control) {
+  const [x1,x2,x3,x4,,x6,x7,x8]=x;
+  const f1=.63+.37*t, f2=1-.23*t, f3=1-.33*t, f4=.51+.46*t, f5=(.6+.4*t)*control;
+  return [
+    f3-(.97-.49*x2)*(.51+.10*x3)*(.53+.06*x4),
+    (f1+f2+f4)*(.75+.08*x4)*(.72+.20*x6)*(.97-.20*x7)-(f3+f5)*(.52+.38*x8),
+    f4*(.78-.37*x7)-(f3+f5)*(.45+.09*x1),
+    f2*(.55+.17*x2)*(1.02-.44*x7)-(f3+f5)*(.66+.05*x1),
+    .45+.48*x2-f5,
+    f2*(1.18-.47*x2)-f5,
+    f2*(1.37-.07*x2)*(.59+.22*x3)*(1.24-.71*x4)-(f3+f5),
+    f5-(.87-.02*x2)
+  ];
+}
 
-<!-- TAB 2 -->
-<section id="p-links" class="stackcol" hidden>
-  <div class="card"><h2>Матрица знаков связей <span class="f">U_ij, (1)</span></h2>
-    <p class="lead">Строка — зависимый показатель Xᵢ. Столбец — показатель Xⱼ или внешний фактор Eₖ. Знаки заданы экспертно и определяют слагаемое уравнения. Нажатие переключает 0 → +1 → −1 → 0.</p>
-    <div class="tbl"><table class="mx" id="tMx"></table></div>
-    <p class="note" id="mxNames"></p></div>
-  <div class="card derived"><h2>Система дифференциальных уравнений</h2>
-    <p class="lead">dX̃ᵢ/dt = aᵢ(1 − pᵢ)·Pᵢ⁺·Sᵢ⁺ − bᵢ·Pᵢ⁻·Sᵢ⁻. P — произведение неотрицательных значений полиномов, S — сумма соответствующих E. При пустом списке множитель равен 1. Если обе группы одного знака пусты, слагаемое равно 0. aᵢ и bᵢ подбираются по сумме квадратов отклонений траекторий. При подгонке и отложенной проверке Eₖ = 1 и pᵢ = 0.</p>
-    <pre class="eqs" id="eqs"></pre></div>
-  <div class="card derived"><h2>Квадратичные полиномы <span class="f">fᵢⱼ(z) = c₀ + c₁z + c₂z²</span></h2>
-    <p class="lead">Полиномы подбираются для нормированных Xᵢ и Xⱼ методом наименьших квадратов с малой диагональной регуляризацией. R² рассчитан для исходного полинома. В правой части уравнений применяется max(0, fᵢⱼ).</p>
-    <div class="tbl"><table id="tPoly"></table></div></div>
-</section>
+function integrate(x0,control=1,stepsPerYear=20) {
+  const steps=(year.length-1)*stepsPerYear;
+  const h=1/steps;
+  let x=x0.slice();
+  const series=[x];
+  for(let i=0;i<steps;i++) {
+    const t=i*h;
+    const k1=derivative(t,x,control);
+    const k2=derivative(t+h/2,add(x,k1,h/2),control);
+    const k3=derivative(t+h/2,add(x,k2,h/2),control);
+    const k4=derivative(t+h,add(x,k3,h),control);
+    x=x.map((v,j)=>v+h*(k1[j]+2*k2[j]+2*k3[j]+k4[j])/6);
+    if((i+1)%stepsPerYear===0)series.push(x);
+  }
+  return series;
+}
 
-<section id="p-check" class="grid" hidden>
-  <div class="stackcol">
-    <div class="card">
-      <h2>Точность подгонки и прогноза</h2>
-      <div class="tbl"><table id="tMetrics"></table></div>
-      <p class="note">Для прогноза 2021–2022 гг. полиномы, коэффициенты и максимумы получены только по 2015–2020 гг. Прогноз на оба года начинается с факта за 2020 г. Базовый прогноз сохраняет значения 2020 г.</p>
-      <p class="note">MAPE — среднее абсолютное отклонение в процентах. Нулевые фактические значения исключаются из MAPE. MAE — среднее абсолютное отклонение на нормированной шкале.</p>
-    </div>
-    <div class="card">
-      <h2>Показатель</h2>
-      <select id="selVar" aria-label="Показатель для графика"></select>
-      <div class="legend"><span><i style="background:var(--c2)"></i>модель</span><span><i style="background:var(--c1);height:8px;width:8px;border-radius:50%"></i>факт</span><span><i style="background:var(--c6)"></i>базовый прогноз (пунктир)</span></div>
-    </div>
-  </div>
-  <div class="stackcol">
-    <div class="card"><h2>Подгонка по 2015–2022 гг.</h2><svg class="chart" id="chFit" viewBox="0 0 640 280" role="img" aria-label="Подгонка и фактические данные"></svg></div>
-    <div class="card"><h2>Отложенная проверка 2021–2022 гг.</h2><svg class="chart" id="chTest" viewBox="0 0 640 280" role="img" aria-label="Прогноз и фактические данные на отложенном периоде"></svg></div>
-    <div class="card"><h2>Абсолютная относительная ошибка по годам, %</h2><div class="tbl"><table id="tErr"></table></div></div>
-  </div>
-</section>
+function metrics(fact,model) {
+  const error=fact.map((value,i)=>model[i]-value);
+  const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
+  return [mean(error.map(Math.abs)),Math.sqrt(mean(error.map(v=>v*v))),100*mean(error.map((v,i)=>Math.abs(v)/fact[i]))];
+}
 
-<!-- TAB 4 -->
-<section id="p-plans" class="grid" hidden>
-  <div class="stackcol">
-    <div class="card"><h2>Целевая функция</h2>
-      <p class="lead" style="font-family:var(--f-num);font-size:12.5px"><span id="criterion"></span></p>
-      <div class="row"><label for="horizon">Конец интервала, год</label><select id="horizon"></select></div>
-      <p class="note">Начальное состояние для всех планов — фактические значения 2022 г. Пороги X* — условные ориентиры из статистики. Целевая функция безразмерна.</p>
-      <div class="row"><label for="ramp">Срок ввода мероприятий, лет</label><input type="number" id="ramp" min="0" max="5" step="0.5" value="1"></div>
-      <div class="row"><label for="mode">Отклонение от X*</label><select id="mode"><option value="over">только превышение X*</option><option value="sym">отклонение в обе стороны</option></select></div>
-      <div class="row"><label for="preset">Ориентиры X*</label><select id="preset"><option value="median">медиана 2015–2022</option><option value="mean">среднее 2015–2022</option><option value="last">значение 2022 г.</option></select></div>
-      <details style="margin-top:8px"><summary style="cursor:pointer;font-size:13px">X* и весовые коэффициенты γ_i</summary><div class="tbl"><table id="tLim"></table></div></details>
-    </div>
-    <div class="card"><h2>План мероприятий</h2>
-      <select id="selPlan" aria-label="Редактируемый план"></select>
-      <div class="row" style="margin-top:8px"><label for="planName">Название</label></div>
-      <input type="text" id="planName">
-      <fieldset style="margin-top:10px"><legend>Внешние факторы, множитель к условному базовому уровню</legend><div class="pgrid" id="planE"></div></fieldset>
-      <fieldset><legend>Уменьшение положительного слагаемого pᵢ, доля 0–1</legend><div class="pgrid" id="planP"></div></fieldset>
-      <p class="note">pᵢ = 0,4 уменьшает положительное слагаемое уравнения Xᵢ на 40%. E₂ = 1,3 задаёт условное увеличение сил пожарной охраны на 30%. Силу воздействий в примерах задают сценарно.</p>
-    </div>
-  </div>
-  <p class="note" id="planError" role="status" hidden></p>
-  <div class="stackcol" id="planOutput">
-    <div class="card"><h2>Сравнение планов</h2>
-      <div id="bestBox" style="margin-bottom:10px"></div>
-      <div class="tbl"><table id="tJ"></table></div>
-      <svg class="chart" id="chJ" viewBox="0 0 640 170" role="img" aria-label="Значения целевой функции"></svg></div>
-    <div class="card"><h2>Траектории выбранного показателя</h2>
-      <select id="selVar2" aria-label="Переменная прогноза" style="max-width:420px"></select>
-      <svg class="chart" id="chPlan" viewBox="0 0 640 280" role="img" aria-label="Прогноз по планам"></svg><div class="legend" id="legPlan"></div></div>
-    <div class="card"><h2>Показатели и ориентиры</h2>
-      <div class="btns" style="gap:12px"><select id="selPlanR" aria-label="План для диаграммы" style="max-width:300px"></select>
-        <label style="display:flex;gap:8px;align-items:center;flex:1;min-width:220px;font-size:13px">Год <input type="range" id="yearR" min="2022" max="2027" step="1" value="2027"><output id="yearRo" style="font-family:var(--f-num)">2027</output></label></div>
-      <svg class="chart" id="chRadar" viewBox="0 0 640 470" role="img" aria-label="Радиальная диаграмма"></svg>
-      <div class="legend"><span><i style="background:var(--c2)"></i>значения X̃_i(t) по плану</span><span><i style="background:var(--c1)"></i>ориентиры X*</span></div>
-      <p class="note" id="radarNote"></p></div>
-  </div>
-</section>
-
-<footer>Данные ВНИИПО МЧС России. Таблицы 1.1 и 3 сборников <a href="https://mchs.fun/wp-content/uploads/2019/12/Pozharyi-i-pozharnaya-bezopasnost-v-2018-Gordienko-VNIIPO.pdf">за 2018 г.</a> и <a href="https://ptm01.ru/assets/images/biblioteka/%D0%A1%D1%82%D0%B0%D1%82%D0%B8%D1%81%D1%82%D0%B8%D0%BA%D0%B0/2022/%D0%92%D0%9D%D0%98%D0%98%D0%9F%D0%9E/sbornik-2022-pogary.pdf">за 2022 г.</a> Система решается методом Рунге — Кутты 4-го порядка с шагом 0,01 по шкале t = (год − 2015)/10. Интеграл рассчитывается методом трапеций.</footer>
-</div>
-
+function run(x0,control,recurrence) {
+  const states=integrate(x0);
+  const controlled=integrate(x0,control);
+  const altered=x0.slice();
+  altered[2]+=recurrence;
+  const repeated=integrate(altered);
+  const counts=series=>series.map(x=>scale*x[1]);
+  return {states,controlled,repeated,base:counts(states),controlCounts:counts(controlled),repeatCounts:counts(repeated)};
+}
+</script>
 <script>
-"use strict";
-const SRC = {"years": [2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022], "raw": [[9405, 10962, 22461847, 1942729, 8073903, 90308, 1914455, 3178, 140492, 738495, 56366, 11543, 84905, 230736, 3510346], [8749, 9905, 13418423, 466523, 5435092, 77373, 599582, 6684, 46193, 864824, 285804, 12630, 79559, 774201, 2795008], [7816, 9355, 13767378, 199060, 5468025, 64092, 319008, 1171, 151149, 682619, 36602, 23694, 45238, 779962, 2964863], [7909, 9642, 15517156, 275773, 6245827, 60305, 101857, 8493, 367340, 825799, 328566, 249142, 94869, 156851, 2057425], [8559, 9461, 18170365, 1492617, 7290548, 103717, 229403, 2103, 421388, 887695, 37876, 53566, 76110, 408854, 2377299], [8310, 8419, 20876301, 639284, 13250190, 96470, 525151, 5393, 118900, 716382, 33206, 28481, 31620, 353251, 2344942], [8471, 8397, 16248694, 773710, 7042790, 115668, 76044, 57751, 218134, 795174, 112616, 200706, 142093, 2369300, 1585317], [7746, 8140, 18701109, 237505, 11141608, 137796, 334971, 8894, 690213, 866418, 130223, 60224, 102227, 223957, 1689161]], "U": [[0, 1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0, 1, 1, -1, 0, 0, -1], [1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, 0, 0, -1], [1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, -1, 0, 0, 0], [0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0, 0, 0, 0, 1, -1], [1, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 1, 0], [0, 1, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, -1], [1, 0, 0, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, -1, 1, 0, 0, 1, 1, 0], [0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, -1, -1, -1, 1, 0, 1, 0, 0], [0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0], [0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0], [0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 0, 0, -1, -1, 1, 0, 0, 0, 1, -1], [1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, -1, 1, 0, 0, 1, 1, -1], [0, 0, 0, 1, 1, 0, 0, 0, 1, -1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0], [0, 0, 0, -1, -1, -1, -1, 0, 1, 0, -1, -1, 1, 0, -1, 1, 0, 0, 0, -1], [0, 0, 0, 0, -1, 1, 0, 1, -1, 0, 1, 0, 0, -1, 0, 1, 0, 0, 0, 0]]};
-const NX = 15, NE = 5, H = 0.01, YEAR_STEP = 0.1;
-const TRAIN_YEARS = 6;
-const baselineE = () => [1, 1, 1, 1, 1];
-const DEFAULT_PLANS = [
-  {name:'Без мероприятий', E:[1,1,1,1,1], p:{}, fixed:true},
-  {name:'План 1. Модернизация электрооборудования и техпроцессов', E:[1,1,1,1,1], p:{4:0.3,5:0.4,11:0.3}},
-  {name:'План 2. Обучение персонала и контроль огневых работ', E:[1,1,1,1,1.6], p:{6:0.3,7:0.4,12:0.4}},
-  {name:'План 3. Комплексный', E:[0.8,1.3,1,1,1.3], p:{4:0.3,5:0.4,6:0.2,7:0.3,11:0.3,12:0.3}}
-];
+const get=id=>document.getElementById(id);
+const symbols=["X₁","X₂","X₃","X₄","X₅","X₆","X₇","X₈"];
+const palette=["#12658b","#b14a17","#69439a","#077456","#a03559","#427f7d","#74612e","#576273"];
+const fmt=(value,digits=2)=>value.toLocaleString("ru-RU",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+let result;
+get("conditions").innerHTML=names.map((name,i)=>'<label>'+symbols[i]+' · '+name+'<input required type="number" min="0" max="2" step="any" name="x'+i+'" value="'+initial[i]+'"></label>').join("");
+get("year").innerHTML=year.map(v=>"<option>"+v+"</option>").join("");
+get("year").value=2023;
 
-const column = (rows, j) => rows.map(row => row[j]);
-const mean = values => values.reduce((sum, value) => sum + value, 0) / values.length;
-const scaleFor = raw => raw[0].map((_, j) => Math.max(...column(raw, j)) || 1);
-const normalize = (raw, mx = scaleFor(raw)) => raw.map(row => row.map((value, j) => value / mx[j]));
-function limitsFor(X, preset) {
-  return X[0].map((_, j) => {
-    const values = column(X, j);
-    if (preset === 'last') return values.at(-1);
-    if (preset === 'mean') return mean(values);
-    values.sort((a, b) => a - b);
-    const middle = Math.floor(values.length / 2);
-    return values.length % 2 ? values[middle] : (values[middle - 1] + values[middle]) / 2;
-  });
+function surface(id) {
+  const canvas=get(id), w=canvas.clientWidth, h=canvas.clientHeight, dpi=window.devicePixelRatio||1;
+  canvas.width=w*dpi;
+  canvas.height=h*dpi;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(dpi,dpi);
+  ctx.font="12px system-ui";
+  return {ctx,w,h};
 }
 
-function quadfit(x, y) {
-  const sums = [0,0,0,0,0], targets = [0,0,0];
-  for (let k = 0; k < x.length; k++) {
-    let power = 1;
-    for (let d = 0; d < sums.length; d++) {
-      sums[d] += power;
-      if (d < targets.length) targets[d] += power * y[k];
-      power *= x[k];
+function path(ctx,points,color,width=1,close=false) {
+  ctx.beginPath();
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  if(close)ctx.closePath();
+  ctx.stroke();
+}
+
+function legend(id,series) {
+  get(id+"Legend").innerHTML=series.map(([label,,color])=>'<span style="color:'+color+'">━ '+label+'</span>').join("");
+}
+
+function lineChart(id,series,digits) {
+  const {ctx,w,h}=surface(id);
+  const values=series.flatMap(([,data])=>data);
+  const low=Math.min(0,...values), high=Math.max(.001,...values);
+  const x=i=>47+(w-68)*i/12, y=v=>h-29-(h-41)*(v-low)/(high-low);
+  ctx.fillStyle="#304955";
+  ctx.textAlign="right";
+  for(let i=0;i<=4;i++) {
+    const value=low+(high-low)*i/4;
+    path(ctx,[[x(0),y(value)],[x(12),y(value)]],"#d7e2e7");
+    ctx.fillText(fmt(value,digits),x(0)-5,y(value)+4);
+  }
+  ctx.textAlign="center";
+  year.forEach((v,i)=>{if(i%(w<500?3:2)===0)ctx.fillText(v,x(i),h-10);});
+  for(const [,data,color] of series) {
+    const points=data.map((v,i)=>[x(i),y(v)]);
+    path(ctx,points,color,2);
+    ctx.fillStyle=color;
+    for(const [px,py] of points) {
+      ctx.beginPath();
+      ctx.arc(px,py,2.3,0,2*Math.PI);
+      ctx.fill();
     }
   }
+  legend(id,series);
+}
 
-  const a = targets.map((_, d) => sums.slice(d, d + 3));
-  const b = targets.slice();
-  for (let d = 0; d < 3; d++) a[d][d] += 1e-9 * (1 + a[d][d]);
-  for (let d = 0; d < 3; d++) {
-    let pivot = d;
-    for (let r = d + 1; r < 3; r++) if (Math.abs(a[r][d]) > Math.abs(a[pivot][d])) pivot = r;
-    [a[d], a[pivot]] = [a[pivot], a[d]];
-    [b[d], b[pivot]] = [b[pivot], b[d]];
-    for (let r = 0; r < 3; r++) {
-      if (r === d) continue;
-      const factor = a[r][d] / a[d][d];
-      for (let k = d; k < 3; k++) a[r][k] -= factor * a[d][k];
-      b[r] -= factor * b[d];
-    }
+function radar() {
+  const {ctx,w,h}=surface("radar");
+  const current=Number(get("year").value);
+  const start=result.states[0], end=result.states[year.indexOf(current)];
+  const low=Math.min(0,...start,...end), high=Math.max(1,...start,...end);
+  const r=Math.min(w/2-28,h/2-27);
+  function point(i,fraction) {
+    const angle=i*Math.PI/4-Math.PI/2;
+    return [w/2+r*fraction*Math.cos(angle),h/2+r*fraction*Math.sin(angle)];
   }
-
-  const coef = b.map((v, d) => v / a[d][d]);
-  const avg = mean(y);
-  const total = y.reduce((sum, v) => sum + (v - avg) ** 2, 0);
-  const error = y.reduce((sum, v, k) => sum + (v - polynomial(coef, x[k])) ** 2, 0);
-  return {coef, r2: total > 0 ? 1 - error / total : NaN};
-}
-function polynomial(coef, x) {
-  return coef[0] + x * (coef[1] + x * coef[2]);
-}
-
-function build(raw, U) {
-  const mx = scaleFor(raw);
-  const X = normalize(raw, mx);
-  const funcs = [];
-  const eq = U.map((links, i) => {
-    const q = {pos: [], neg: [], eP: [], eN: []};
-    for (let j = 0; j < NX; j++) {
-      const sign = links[j];
-      if (!sign) continue;
-      const fit = quadfit(column(X, j), column(X, i));
-      const fn = {num: funcs.length + 1, i, j, sign, b: fit.coef, r2: fit.r2};
-      funcs.push(fn);
-      (sign > 0 ? q.pos : q.neg).push(fn);
-    }
-    for (let k = 0; k < NE; k++) {
-      const sign = links[NX + k];
-      if (sign) (sign > 0 ? q.eP : q.eN).push(k);
-    }
-    q.hasPos = q.pos.length > 0 || q.eP.length > 0;
-    q.hasNeg = q.neg.length > 0 || q.eN.length > 0;
-    return q;
-  });
-  return {X, mx, funcs, eq};
-}
-
-function rhs(M, x, e, a, b, d, p) {
-  for (let i = 0; i < NX; i++) {
-    const q = M.eq[i];
-    let up = 0, down = 0;
-    if (a[i]) {
-      up = a[i] * (1 - (p ? p[i] : 0));
-      for (const fn of q.pos) up *= Math.max(0, polynomial(fn.b, x[fn.j]));
-      if (q.eP.length) up *= q.eP.reduce((sum, k) => sum + e[k], 0);
-    }
-    if (b[i]) {
-      down = b[i];
-      for (const fn of q.neg) down *= Math.max(0, polynomial(fn.b, x[fn.j]));
-      if (q.eN.length) down *= q.eN.reduce((sum, k) => sum + e[k], 0);
-    }
-    const change = up - down;
-    d[i] = x[i] <= 0 && change < 0 ? 0 : change;
+  for(let i=1;i<=4;i++) {
+    path(ctx,symbols.map((_,j)=>point(j,i/4)),"#d7e2e7",1,true);
+    const [px,py]=point(0,i/4);
+    ctx.fillStyle="#576273";
+    ctx.fillText(fmt(low+(high-low)*i/4,2),px+5,py-2);
   }
-}
-
-function simulate(M, a, b, Efun, T, h = H, x0 = M.X[0], Pfun) {
-  const x = Float64Array.from(x0);
-  const out = [Array.from(x)];
-  const n = Math.round(T / h);
-  const k1 = new Float64Array(NX), k2 = new Float64Array(NX);
-  const k3 = new Float64Array(NX), k4 = new Float64Array(NX), y = new Float64Array(NX);
-  for (let s = 0; s < n; s++) {
-    const t = s * h;
-    const e0 = Efun(t), e1 = Efun(t + h / 2), e2 = Efun(t + h);
-    const p0 = Pfun?.(t), p1 = Pfun?.(t + h / 2), p2 = Pfun?.(t + h);
-    rhs(M, x, e0, a, b, k1, p0);
-    for (let i = 0; i < NX; i++) y[i] = x[i] + h / 2 * k1[i];
-    rhs(M, y, e1, a, b, k2, p1);
-    for (let i = 0; i < NX; i++) y[i] = x[i] + h / 2 * k2[i];
-    rhs(M, y, e1, a, b, k3, p1);
-    for (let i = 0; i < NX; i++) y[i] = x[i] + h * k3[i];
-    rhs(M, y, e2, a, b, k4, p2);
-    for (let i = 0; i < NX; i++) {
-      const value = x[i] + h / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]);
-      if (!Number.isFinite(value)) throw new RangeError('Траектория вышла за численный диапазон.');
-      x[i] = Math.max(0, value);
-    }
-    out.push(Array.from(x));
-  }
-  return out;
-}
-
-function sse(M, a, b) {
-  try {
-    const Y = simulate(M, a, b, baselineE, (M.X.length - 1) * YEAR_STEP);
-    let sum = 0;
-    for (let k = 1; k < M.X.length; k++) {
-      const state = Y[Math.round(k * YEAR_STEP / H)];
-      for (let i = 0; i < NX; i++) sum += (state[i] - M.X[k][i]) ** 2;
-    }
-    return Number.isFinite(sum) ? sum : Infinity;
-  } catch (error) {
-    if (error instanceof RangeError) return Infinity;
-    throw error;
-  }
-}
-
-function calibrate(M) {
-  const a = M.eq.map(q => q.hasPos ? 0.5 : 0);
-  const b = M.eq.map(q => q.hasNeg ? 0.5 : 0);
-  let best = sse(M, a, b);
-  let step = 2;
-  for (let it = 0; it < 80 && step > 1.01; it++) {
-    let improved = false;
-    for (const arr of [a, b]) for (let i = 0; i < NX; i++) {
-      const old = arr[i];
-      if (old === 0) continue;
-      for (const multiplier of [step, 1 / step]) {
-        const value = old * multiplier;
-        if (value < 0.005 || value > 20) continue;
-        arr[i] = value;
-        const loss = sse(M, a, b);
-        if (loss < best) {
-          best = loss;
-          improved = true;
-          break;
-        }
-        arr[i] = old;
-      }
-    }
-    if (!improved) step = Math.sqrt(step);
-  }
-  if (!Number.isFinite(best)) throw new RangeError('Калибровка не дала конечного результата.');
-  return {a, b, sse: best};
-}
-
-const ape = (actual, predicted) => actual > 0 ? 100 * Math.abs(predicted - actual) / actual : NaN;
-function errors(actual, predicted) {
-  return actual[0].map((_, j) => actual.map((row, k) => ape(row[j], predicted[k][j])));
-}
-function mape(err, count = NX) {
-  return mean(err.slice(0, count).flat().filter(Number.isFinite));
-}
-function errorStats(actual, predicted) {
-  const err = errors(actual, predicted);
-  const absolute = actual[0].map((_, j) => actual.map((row, k) => Math.abs(row[j] - predicted[k][j])));
-  return {err, mape3: mape(err, 3), mapeAll: mape(err), mae3: mean(absolute.slice(0,3).flat()), maeAll: mean(absolute.flat())};
-}
-
-function timeCheck(raw, U, M, coef) {
-  const last = raw.length - 1;
-  const train = build(raw.slice(0, TRAIN_YEARS), U);
-  const trainCoef = calibrate(train);
-  const test = normalize(raw.slice(TRAIN_YEARS), train.mx);
-  const predicted = simulate(train, trainCoef.a, trainCoef.b, baselineE, test.length * YEAR_STEP, H, train.X.at(-1));
-  const holdout = test.map((_, k) => predicted[Math.round((k + 1) * YEAR_STEP / H)]);
-  const persistence = test.map(() => train.X.at(-1));
-  const fit = simulate(M, coef.a, coef.b, baselineE, last * YEAR_STEP);
-  const fitted = M.X.map((_, k) => fit[Math.round(k * YEAR_STEP / H)]);
-  return {
-    fit, fitted, test, holdout, persistence, trainScale: train.mx,
-    fitStats:errorStats(M.X.slice(1), fitted.slice(1)), 
-    testStats:errorStats(test, holdout),
-    baseStats:errorStats(test, persistence)
-  };
-}
-
-function scenarioResults(M, coef, plans, T, rampYears, Xstar, gamma, over = true, h = H) {
-  const bounds = plans.map(plan => {
-    const ramp = rampYears * YEAR_STEP;
-    const level = t => ramp === 0 ? 1 : Math.min(1, t / ramp);
-    const Efun = t => plan.E.map(value => 1 + (value - 1) * level(t));
-    const maxP = Array.from({length: NX}, (_, i) => plan.p[i + 1] || 0);
-    const Pfun = t => maxP.map(value => value * level(t));
-    const Y = simulate(M, coef.a, coef.b, Efun, T, h, M.X.at(-1), Pfun);
-    let J = 0;
-    for (let s = 0; s < Y.length; s++) {
-      const weight = s === 0 || s === Y.length - 1 ? h / 2 : h;
-      for (let i = 0; i < NX; i++) {
-        const d = Y[s][i] - Xstar[i];
-        J += weight * gamma[i] * (over ? Math.max(0, d) : d) ** 2;
-      }
-    }
-    if (!Number.isFinite(J)) throw new RangeError('Целевая функция вышла за численный диапазон.');
-    return {Y, J};
+  symbols.forEach((symbol,i)=>{
+    path(ctx,[point(i,0),point(i,1)],"#d7e2e7");
+    const [px,py]=point(i,1.12);
+    ctx.textAlign="center";
+    ctx.fillText(symbol,px,py+4);
   });
-  return bounds;
+  const series=[["2011",start,"#576273"],[String(current),end,palette[0]]];
+  for(const [,data,color] of series)path(ctx,data.map((v,i)=>point(i,(v-low)/(high-low))),color,2,true);
+  legend("radar",series);
 }
 
-const $=id=>document.getElementById(id);
-const nf=(x,d=2)=>Number.isFinite(x)?x.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d}):'—';
-const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-const sub=n=>String(n).replace(/\d/g,d=>'₀₁₂₃₄₅₆₇₈₉'[d]);
-const XN=['Погибшие, чел.','Травмированные, чел.','Прямой ущерб','Неисправность оборудования, нарушение техпроцесса','Нарушения при эксплуатации электрооборудования','Нарушения при эксплуатации газового оборудования','Нарушения при электрогазосварочных работах','Взрывы','Самовозгорание веществ и материалов','Нарушения при эксплуатации печей','Нарушения при эксплуатации теплогенерирующих установок','Нарушения ПБ при огневых работах','Грозовые разряды','Неустановленные причины','Установленный поджог'];
-const EN=['Объём АХОВ на предприятии','Силы пожарной охраны','Климатический район','Цены на оборудование','Инструктажи по пожарной безопасности'];
-const xl=i=>'X'+sub(i+1), el_=k=>'E'+sub(k+1);
-
-const NS='http://www.w3.org/2000/svg';
-function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
-function ticks(a,b,n){const span=b-a||1;const st=Math.pow(10,Math.floor(Math.log10(span/n)));const m=[1,2,2.5,5,10].find(m=>span/(st*m)<=n)*st;const out=[];for(let x=Math.ceil(a/m-1e-9)*m;x<=b+1e-9;x+=m)out.push(+x.toFixed(10));return out}
-function chart(svg,o){
-  svg.innerHTML='';const vb=svg.viewBox.baseVal,W=vb.width,H=vb.height;const m={l:46,r:14,t:12,b:34};const iw=W-m.l-m.r,ih=H-m.t-m.b;
-  const X=x=>m.l+(x-o.xmin)/(o.xmax-o.xmin)*iw, Y=y=>m.t+ih-(y-o.ymin)/(o.ymax-o.ymin)*ih;
-  ticks(o.ymin,o.ymax,5).forEach(t=>{el('line',{x1:m.l,x2:W-m.r,y1:Y(t),y2:Y(t),class:'grid'},svg);const tx=el('text',{x:m.l-6,y:Y(t)+4,'text-anchor':'end'},svg);tx.textContent=nf(t,t%1?1:0)});
-  (o.xt||ticks(o.xmin,o.xmax,7)).forEach(t=>{const tx=el('text',{x:X(t),y:m.t+ih+16,'text-anchor':'middle'},svg);tx.textContent=o.xFmt?o.xFmt(t):t});
-  el('line',{x1:m.l,x2:W-m.r,y1:m.t+ih,y2:m.t+ih,class:'axis'},svg);el('line',{x1:m.l,x2:m.l,y1:m.t,y2:m.t+ih,class:'axis'},svg);
-  (o.vlines||[]).forEach(v=>{el('line',{x1:X(v.x),x2:X(v.x),y1:m.t,y2:m.t+ih,stroke:css('--muted'),'stroke-dasharray':'4 4'},svg);if(v.label){const t=el('text',{x:X(v.x)+4,y:m.t+11},svg);t.textContent=v.label}});
-  (o.hlines||[]).forEach(v=>el('line',{x1:m.l,x2:W-m.r,y1:Y(v.y),y2:Y(v.y),stroke:v.color,'stroke-dasharray':'5 4','stroke-width':1.2},svg));
-  (o.series||[]).forEach(s=>{const d=s.pts.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(1)+','+Y(Math.max(o.ymin,Math.min(o.ymax,p[1]))).toFixed(1)).join('');el('path',{d,fill:'none',stroke:s.color,'stroke-width':s.w||2,'stroke-dasharray':s.dash||''},svg)});
-  (o.dots||[]).forEach(s=>s.pts.forEach(p=>el('circle',{cx:X(p[0]),cy:Y(p[1]),r:3.6,fill:s.color},svg)));
+function draw() {
+  if(!result)return;
+  lineChart("comparison",[["МАК",actual,"#31424c"],["Базовый",result.base,palette[0]],["Контроль",result.controlCounts,palette[2]],["Повторяемость",result.repeatCounts,palette[1]]],1);
+  lineChart("dynamics",symbols.map((name,i)=>[name,result.states.map(x=>x[i]),palette[i]]),2);
+  radar();
 }
 
-const firstYear = SRC.years[0], lastYear = SRC.years.at(-1), trainEnd = SRC.years[TRAIN_YEARS - 1];
-const clone = value => JSON.parse(JSON.stringify(value));
-const escaped = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]);
-const th = value => '<th scope="col">' + escaped(value) + '</th>';
-const td = (value, cssClass = '') => '<td class="' + cssClass + '">' + escaped(value) + '</td>';
-const tr = (cells, cssClass = '') => '<tr class="' + cssClass + '">' + cells.join('') + '</tr>';
-const pct = value => Number.isFinite(value) ? nf(value, 1) + '%' : '—';
-const yearAt = (start, step) => start + step * H / YEAR_STEP;
-const inputNumber = (attrs, value, label) => '<input type="number" ' + attrs +
-  ' value="' + escaped(value) + '" aria-label="' + escaped(label) + '">';
-const planColors = ['--c6','--c1','--c2','--c3'];
-const tabs = Array.from(document.querySelectorAll('nav.tabs button'));
-
-let raw = clone(SRC.raw), U = clone(SRC.U);
-let M, coef, check, initialModel;
-let plans = clone(DEFAULT_PLANS), gamma = new Array(NX).fill(1 / NX), Xstar;
-let customLimits = null, simCache = null, dirty = false, busy = false;
-
-function initializeModel() {
-  const model = build(raw, U);
-  const parameters = calibrate(model);
-  const diagnostics = timeCheck(raw, U, model, parameters);
-  return {M:model, coef:parameters, check:diagnostics};
-}
-function loadModel(result) {
-  ({M, coef, check} = result);
-  const preset = $('preset').value;
-  Xstar = preset === 'custom' && customLimits ? customLimits : limitsFor(M.X, preset);
-  simCache = null;
-  dirty = false;
-  status('Модель рассчитана · ' + M.funcs.length + ' полиномов', 'ok');
-  renderLimits();
-}
-
-function status(message, kind) {
-  $('status').textContent = message;
-  $('status').className = 'status ' + kind;
-}
-function markDirty() {
-  dirty = true;
-  status('Данные или связи изменены. Пересчитайте модель.', 'dirty');
-  renderAll();
-}
-function show(name) {
-  tabs.forEach(b => b.setAttribute('aria-selected', b.dataset.tab === name));
-  try { localStorage.setItem('sdf-corrected-tab', name); } catch {}
-  renderAll();
-}
-function renderAll() {
-  const active = tabs.find(b => b.getAttribute('aria-selected') === 'true').dataset.tab;
-  tabs.forEach(b => {
-    const name = b.dataset.tab;
-    $('p-' + name).hidden = active !== name || (dirty && (name === 'check' || name === 'plans'));
-  });
-  document.querySelectorAll('#p-links .derived').forEach(section => { section.hidden = dirty; });
-  if (active === 'links') renderLinks();
-  if (dirty) return;
-  if (active === 'check') renderCheck();
-  if (active === 'plans') renderPlans(true);
-}
-function recompute() {
-  if (busy) return;
-  busy = true;
-  $('rebuild').disabled = $('resetAll').disabled = true;
-  status('Подбор полиномов и калибровка…', 'busy');
-  setTimeout(() => {
-    try {
-      loadModel(initializeModel());
-    } catch (error) {
-      dirty = true;
-      status(error.message, 'dirty');
-    } finally {
-      busy = false;
-      $('rebuild').disabled = $('resetAll').disabled = false;
-      renderAll();
-    }
-  }, 20);
-}
-
-function bindNumber(input, callback) {
-  input.addEventListener('change', () => {
-    const value = input.valueAsNumber;
-    if (!Number.isFinite(value) || input.validity.rangeUnderflow || input.validity.rangeOverflow) {
-      input.value = input.defaultValue;
-      return;
-    }
-    input.defaultValue = input.value;
-    callback(value);
-  });
-}
-function renderData() {
-  const head = tr(['Год', ...XN.map((_, i) => xl(i))].map(th));
-  $('tRaw').innerHTML = head + raw.map((row, k) => tr([
-    td(SRC.years[k], 'n'),
-    ...row.map((v, i) => '<td class="n">' + inputNumber('min="0" step="any" data-k="' + k + '" data-i="' + i + '"', v, xl(i) + ' ' + SRC.years[k]) + '</td>')
-  ])).join('');
-  $('tRaw').querySelectorAll('input').forEach(input => bindNumber(input, value => {
-    const {k, i} = input.dataset;
-    if (raw[k][i] === value) return;
-    raw[k][i] = value;
-    renderNorm();
-    markDirty();
-  }));
-  renderNorm();
-}
-function renderNorm() {
-  const head = tr(['Год', ...XN.map((_, i) => xl(i))].map(th));
-  const rows = normalize(raw).map((row, k) => tr([td(SRC.years[k], 'n'), ...row.map(v => td(nf(v, 3), 'n'))]));
-  const names = XN.map((name, i) => xl(i) + ' — ' + name).join(' · ');
-  $('tNorm').innerHTML = head + rows.join('') + '<tr><td colspan="16" class="note">' + escaped(names) + '</td></tr>';
-}
-
-function renderLinks() {
-  const name = j => j < NX ? xl(j) : el_(j - NX);
-  const head = tr([th('↓ / →'), ...U[0].map((_, j) => th(name(j)))]);
-  const rows = U.map((links, i) => {
-    const rowHead = '<th class="rh" scope="row" title="' + escaped(XN[i]) + '">' + xl(i) + '</th>';
-    return tr([rowHead, ...links.map((sign, j) => {
-      const cls = sign > 0 ? 'p' : sign < 0 ? 'm' : '';
-      const disabled = i === j ? ' disabled' : '';
-      const letter = sign > 0 ? '+1' : sign < 0 ? '−1' : '0';
-      return '<td' + (j === NX ? ' class="sep"' : '') + '><button type="button" class="' + cls +
-        '" data-i="' + i + '" data-j="' + j + '" aria-label="' + xl(i) + ' от ' + name(j) + ', ' + letter +
-        '"' + disabled + '>' + letter + '</button></td>';
-    })]);
-  });
-  $('tMx').innerHTML = head + rows.join('');
-  $('tMx').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
-    const {i,j} = b.dataset;
-    U[i][j] = U[i][j] === 0 ? 1 : U[i][j] === 1 ? -1 : 0;
-    markDirty();
-    $('tMx').querySelector('[data-i="' + i + '"][data-j="' + j + '"]').focus();
-  }));
-  $('mxNames').textContent = EN.map((v, k) => el_(k) + ' — ' + v).join(' · ');
-  if (dirty) return;
-
-  const product = (links, factors) => {
-    const terms = links.map(f => 'g' + sub(f.num) + '(' + xl(f.j) + ')');
-    if (factors.length) terms.push('(' + factors.map(el_).join(' + ') + ')');
-    return terms.length ? '·' + terms.join('·') : '';
-  };
-  $('eqs').textContent = M.eq.map((q, i) => {
-    const plus = q.hasPos ? nf(coef.a[i], 6) + '·(1 − p' + sub(i + 1) + ')' + product(q.pos, q.eP) : '0';
-    const minus = q.hasNeg ? ' − ' + nf(coef.b[i], 6) + product(q.neg, q.eN) : '';
-    return 'd' + xl(i) + '/dt = ' + plus + minus;
-  }).join('\n') + '\n\ng = max(0, f). Всего полиномов ' + M.funcs.length + '.';
-
-  const poly = f => {
-    const x = xl(f.j), [c0,c1,c2] = f.b;
-    const term = (v, suffix) => (v < 0 ? ' − ' : ' + ') + nf(Math.abs(v), 4) + '·' + x + suffix;
-    return nf(c0, 4) + term(c1, '') + term(c2, '²');
-  };
-  $('tPoly').innerHTML = tr(['Функция','Уравнение','Знак','Полином','R²'].map(th)) + M.funcs.map(f => tr([
-    td('f' + sub(f.num)), td('d' + xl(f.i) + '/dt'), td(f.sign > 0 ? '+1' : '−1'),
-    td(poly(f)), td(nf(f.r2, 3), 'n')
-  ])).join('');
-}
-
-function renderCheck() {
-  const metric = (label, values) => tr([td(label), ...values.map(value => td(value, 'n'))]);
-  const indicators = (label, result) => metric(label, [pct(result.mape3), pct(result.mapeAll), nf(result.mae3, 3), nf(result.maeAll, 3)]);
-  $('tMetrics').innerHTML = tr(['Сравнение','MAPE X₁–X₃','MAPE X₁–X₁₅','MAE X₁–X₃','MAE X₁–X₁₅'].map(th)) +
-    indicators('Подгонка · 2016–2022', check.fitStats) +
-    indicators('Прогноз · 2021–2022', check.testStats) +
-    indicators('Базовый прогноз · 2021–2022', check.baseStats);
-
-  $('tErr').innerHTML = tr(['Показатель', ...SRC.years.slice(1).map(y => 'Подгонка ' + y),
-    'Прогноз 2021', 'Прогноз 2022', 'База 2021', 'База 2022'].map(th)) + XN.map((label, i) => tr([
-    td(xl(i) + ' ' + label),
-    ...[...check.fitStats.err[i], ...check.testStats.err[i], ...check.baseStats.err[i]].map(value => td(nf(value, 1), 'n'))
-  ])).join('');
-  drawFit();
-}
-function drawFit() {
-  const i = +$('selVar').value;
-  const pts = check.fit.map((row, k) => [yearAt(firstYear,k), row[i]]);
-  const fact = M.X.map((row,k) => [SRC.years[k],row[i]]);
-  const ymax = Math.max(1.05,...pts.map(p=>p[1]),...fact.map(p=>p[1])) * 1.05;
-  chart($('chFit'), {xmin:firstYear,xmax:lastYear,ymin:0,ymax,xt:SRC.years,
-    series:[{pts,color:css('--c2'),w:2.4}],dots:[{pts:fact,color:css('--c1')}]});
-
-  const endTrain = check.persistence[0][i];
-  const testFacts = [[trainEnd,endTrain], ...check.test.map((row,k) => [trainEnd+k+1,row[i]])];
-  const model = [[trainEnd,endTrain], ...check.holdout.map((row,k) => [trainEnd+k+1,row[i]])];
-  const baseline = [[trainEnd,endTrain],[lastYear,endTrain]];
-  const maxTest = Math.max(1.05,...model.map(p=>p[1]),...testFacts.map(p=>p[1])) * 1.05;
-  chart($('chTest'), {xmin:trainEnd,xmax:lastYear,ymin:0,ymax:maxTest,xt:[trainEnd,trainEnd+1,lastYear],
-    series:[{pts:model,color:css('--c2'),w:2.4},{pts:baseline,color:css('--c6'),dash:'5 4'}],
-    dots:[{pts:testFacts,color:css('--c1')}]});
-}
-
-function renderLimits() {
-  $('tLim').innerHTML = tr(['Характеристика','X*','Вес γ'].map(th)) + XN.map((label,i) => tr([
-    td(xl(i) + ' ' + label),
-    '<td>' + inputNumber('min="0" step="any" data-xs="' + i + '"', Number(Xstar[i].toPrecision(8)), 'Ориентир ' + xl(i)) + '</td>',
-    '<td>' + inputNumber('min="0" step="any" data-g="' + i + '"', Number(gamma[i].toPrecision(8)), 'Вес ' + xl(i)) + '</td>'
-  ])).join('');
-  $('tLim').querySelectorAll('input').forEach(input => bindNumber(input, value => {
-    if (input.dataset.xs != null) {
-      customLimits = Xstar.slice();
-      customLimits[+input.dataset.xs] = value;
-      Xstar = customLimits;
-      $('preset').value = 'custom';
-    } else {
-      gamma[+input.dataset.g] = value;
-    }
-    renderPlans();
-  }));
-}
-
-function planOptions() {
-  ['selPlan','selPlanR'].forEach(id => {
-    const select = $(id);
-    const selected = select.value || '1';
-    select.replaceChildren(...plans.map((p,k) => new Option(p.name,k)));
-    select.value = selected;
-  });
-}
-function planEditor() {
-  const pl = plans[+$('selPlan').value];
-  $('planName').value = pl.name;
-  $('planName').disabled = Boolean(pl.fixed);
-  const label = (name, description, attrs, value) => '<label title="' + escaped(description) + '"><span>' + name +
-    '</span>' + inputNumber(attrs + (pl.fixed ? ' disabled' : ''), value, description) + '</label>';
-  $('planE').innerHTML = EN.map((description,k)=>label(el_(k),description,'min="0" step="any" data-e="' + k + '"',pl.E[k])).join('');
-  $('planP').innerHTML = XN.map((description,i)=>label('p'+sub(i+1),description,'min="0" max="1" step="any" data-p="' + (i+1) + '"',pl.p[i+1] || 0)).join('');
-  $('planE').querySelectorAll('input').forEach(input => bindNumber(input, value => {
-    pl.E[+input.dataset.e] = value;
-    renderPlans();
-  }));
-  $('planP').querySelectorAll('input').forEach(input => bindNumber(input, value => {
-    pl.p[+input.dataset.p] = value;
-    renderPlans();
-  }));
-}
-function renderPlans(full = false) {
-  if (dirty) return;
-  if (full) {
-    planOptions();
-    planEditor();
-  }
-  const end = +$('horizon').value;
-  const over = $('mode').value === 'over';
-  $('criterion').textContent = over ? 'J = ∫ Σ γᵢ·max(0, X̃ᵢ − X*ᵢ)² dt' : 'J = ∫ Σ γᵢ·(X̃ᵢ − X*ᵢ)² dt';
-  let res;
-  try {
-    res = scenarioResults(M, coef, plans, (end - lastYear) * YEAR_STEP, +$('ramp').value, Xstar, gamma, over);
-    $('planOutput').hidden = false;
-    $('planError').hidden = true;
-  } catch (error) {
-    simCache = null;
-    $('planOutput').hidden = true;
-    $('planError').hidden = false;
-    $('planError').textContent = error.message + ' Проверьте параметры сценария.';
+function calculate() {
+  const data=new FormData(get("form"));
+  const x0=initial.map((_,i)=>Number(data.get("x"+i)));
+  const next=run(x0,Number(data.get("control")),Number(data.get("recurrence")));
+  const states=next.states.concat(next.controlled,next.repeated);
+  if(!states.flat().every(Number.isFinite)){
+    get("warning").textContent="Численный расчёт не сошёлся. Измените начальные условия.";
     return;
   }
-  simCache = {end,res};
-  const base = res[0].J, minimum = Math.min(...res.map(r => r.J));
-  const winners = res.map((r,k)=>Math.abs(r.J-minimum) <= 1e-12*Math.max(1,minimum) ? k : -1).filter(k=>k>=0);
-  $('bestBox').textContent = (winners.length > 1 ? 'Одинаковый минимум у вариантов' : 'Минимум среди рассмотренных вариантов') +
-    ' · J = ' + nf(minimum, 5) + ' · ' + winners.map(k=>plans[k].name).join(' / ');
-  $('tJ').innerHTML = tr(['Вариант','J','ΔJ к базовому', 'X̃₁ в ' + end,'X̃₂','X̃₃'].map(th)) + res.map((r,k) => tr([
-    td(plans[k].name), td(nf(r.J,5),'n'), td(k && base>0 ? pct(100*(r.J-base)/base) : '—','n'),
-    ...r.Y.at(-1).slice(0,3).map(v=>td(nf(v,3),'n'))
-  ],winners.includes(k)?'best':'')).join('');
-
-  const svg = $('chJ');
-  svg.replaceChildren();
-  const maxCost = Math.max(...res.map(r=>r.J)) || 1;
-  res.forEach((r,k) => {
-    const y = 10 + k*38;
-    const width = 410*r.J/maxCost;
-    el('rect',{x:155,y,width,height:24,rx:2,fill:css(planColors[k])},svg);
-    el('text',{x:145,y:y+16,'text-anchor':'end'},svg).textContent = k ? 'План ' + k : 'Без мероприятий';
-    el('text',{x:162+width,y:y+16},svg).textContent = nf(r.J,5);
-  });
-  drawPlanVar();
-  drawRadar();
+  result=next;
+  const outside=states.some(x=>x.some(v=>v<0)||x[4]>1||x[6]>1);
+  get("warning").textContent=outside?"При этих параметрах часть показателей выходит за физические границы.":"";
+  const [mae,rmse,mape]=metrics(actual.slice(1),result.base.slice(1));
+  get("metrics").textContent="2012–2023: MAE "+fmt(mae)+" и RMSE "+fmt(rmse)+" катастрофы в год, MAPE "+fmt(mape)+" %.";
+  get("rows").innerHTML=year.map((v,i)=>"<tr><td>"+v+"</td><td>"+actual[i]+"</td><td>"+fmt(result.base[i])+"</td><td>"+fmt(result.controlCounts[i])+"</td><td>"+fmt(result.repeatCounts[i])+"</td></tr>").join("");
+  draw();
 }
 
-function drawPlanVar() {
-  if (!simCache) return;
-  const i = +$('selVar2').value;
-  const {end,res} = simCache;
-  const series = res.map((r,k)=>({pts:r.Y.map((row,s)=>[yearAt(lastYear,s),row[i]]),color:css(planColors[k]),w:k?2.2:1.6,dash:k?'':'5 4'}));
-  const ymax = Math.max(1.05,Xstar[i],...series.flatMap(s=>s.pts.map(p=>p[1]))) * 1.05;
-  const xt = Array.from({length:end-lastYear+1},(_,k)=>lastYear+k);
-  chart($('chPlan'),{xmin:lastYear,xmax:end,ymin:0,ymax,series,xt,
-    dots:[{pts:[[lastYear,M.X.at(-1)[i]]],color:css('--ink')}],
-    hlines:[{y:Xstar[i],color:css('--muted')}]});
-  $('legPlan').innerHTML = plans.map((p,k)=>'<span><i style="background:var('+planColors[k]+')"></i>'+escaped(p.name)+'</span>').join('') +
-    '<span><i style="background:var(--muted)"></i>X* — ориентир (пунктир)</span>';
-}
-function drawRadar() {
-  if (!simCache) return;
-  const k = +$('selPlanR').value, year = +$('yearR').value;
-  $('yearRo').textContent = year;
-  const s = Math.round((year - lastYear) * YEAR_STEP / H);
-  const v = simCache.res[k].Y[s];
-  const svg = $('chRadar');
-  svg.replaceChildren();
-  const scale = Math.max(1,...v,...Xstar);
-  const cx = 320, cy = 232, R = 170;
-  const angle = i => -Math.PI/2 + 2*Math.PI*i/NX;
-  const point = (i,value) => [cx+R*value/scale*Math.cos(angle(i)),cy+R*value/scale*Math.sin(angle(i))];
-  const polygon = values => values.map((value,i)=>point(i,value).join(',')).join(' ');
-  for (const q of [0.25,0.5,0.75,1]) {
-    el('polygon',{points:polygon(v.map(()=>q*scale)),fill:'none',stroke:css('--soft')},svg);
-    el('text',{x:cx+4,y:cy-R*q+12},svg).textContent = nf(scale*q,2);
-  }
-  v.forEach((value,i)=>{
-    const [x,y] = point(i,scale), [lx,ly] = point(i,scale*1.12);
-    el('line',{x1:cx,y1:cy,x2:x,y2:y,stroke:css('--soft')},svg);
-    const text = el('text',{x:lx,y:ly+4,'text-anchor':'middle'},svg);
-    text.textContent = xl(i);
-    text.style.fill = css(value>Xstar[i]?'--ember':'--ink');
-  });
-  el('polygon',{points:polygon(Xstar),fill:'none',stroke:css('--c1'),'stroke-width':2},svg);
-  el('polygon',{points:polygon(v),fill:css('--c2'),'fill-opacity':0.15,stroke:css('--c2'),'stroke-width':2},svg);
-  const exceeded = v.map((x,i)=>x>Xstar[i]?xl(i):'').filter(Boolean);
-  $('radarNote').textContent = exceeded.length ? 'Выше ориентиров в ' + year + ' г. · ' + exceeded.join(', ') : 'Все показатели в пределах ориентиров.';
-}
-
-tabs.forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));
-$('rebuild').addEventListener('click', recompute);
-$('resetAll').addEventListener('click', () => {
-  raw = clone(SRC.raw);
-  U = clone(SRC.U);
-  plans = clone(DEFAULT_PLANS);
-  gamma = new Array(NX).fill(1/NX);
-  customLimits = null;
-  $('preset').value = 'median';
-  $('mode').value = 'over';
-  $('ramp').value = '1';
-  $('horizon').value = $('yearR').value = $('yearR').max = '2027';
-  loadModel(initialModel);
-  renderData();
-  renderAll();
+get("form").addEventListener("submit",event=>{event.preventDefault();calculate();});
+get("form").addEventListener("reset",()=>setTimeout(calculate,0));
+get("year").addEventListener("change",radar);
+get("download").addEventListener("click",()=>{
+  if(!result)return;
+  const rows=year.map((v,i)=>[v,actual[i],result.base[i],result.controlCounts[i],result.repeatCounts[i],...result.states[i]]);
+  const header=["Год","МАК","Базовый","Контроль","Повторяемость",...symbols].join(";");
+  const csv=[header,...rows.map(row=>row.map((v,i)=>i<2?v:v.toFixed(6).replace(".",",")).join(";"))].join("\r\n");
+  const url=URL.createObjectURL(new Blob(["\uFEFF",csv],{type:"text/csv;charset=utf-8"}));
+  const link=document.createElement("a");
+  link.href=url;link.download="aviation-results.csv";link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
-for (const id of ['selVar','selVar2']) $(id).replaceChildren(...XN.map((n,i)=>new Option(xl(i)+' — '+n,i)));
-$('selVar').addEventListener('change', drawFit);
-$('selVar2').addEventListener('change', drawPlanVar);
-$('horizon').replaceChildren(...[2024,2025,2026,2027,2028,2029,2030].map(y=>new Option(y,y,y===2027,y===2027)));
-$('horizon').addEventListener('change', () => {
-  $('yearR').max = $('horizon').value;
-  renderPlans();
-});
-$('mode').addEventListener('change', () => renderPlans());
-bindNumber($('ramp'), () => renderPlans());
-$('preset').append(new Option('Заданные вручную','custom'));
-$('preset').addEventListener('change', () => {
-  if ($('preset').value === 'custom') {
-    customLimits ||= Xstar.slice();
-    Xstar = customLimits;
-  } else {
-    Xstar = limitsFor(M.X, $('preset').value);
-  }
-  renderLimits();
-  renderPlans();
-});
-$('selPlan').addEventListener('change', planEditor);
-$('selPlanR').addEventListener('change', drawRadar);
-$('yearR').addEventListener('input', drawRadar);
-$('planName').addEventListener('change', () => {
-  const k = +$('selPlan').value;
-  plans[k].name = $('planName').value.trim() || DEFAULT_PLANS[k].name;
-  planOptions();
-  planEditor();
-  renderPlans();
-});
-
-initialModel = initializeModel();
-loadModel(initialModel);
-renderData();
-let start = 'data';
-try { start = localStorage.getItem('sdf-corrected-tab') || 'data'; } catch {}
-show(tabs.some(b=>b.dataset.tab===start) ? start : 'data');
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', renderAll);
-
+window.addEventListener("resize",draw);
+calculate();
 </script>
-</body>
 </html>
