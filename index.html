@@ -1,3 +1,259 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Прогнозирование безопасности авиационных транспортных систем</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#162934;font:16px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:24px 16px}section,form{background:white;border:1px solid #d4e0e5;border-radius:12px;padding:16px;margin:16px 0}h1{font-size:clamp(1.55rem,4vw,2.4rem)}h2{font-size:1.15rem;margin:0 0 12px}p{line-height:1.45}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}label{display:grid;gap:4px;font-size:.92rem}input,select,button{font:inherit;padding:7px 10px;border:1px solid #a5b7bf;border-radius:6px}button{background:#145670;color:white;cursor:pointer}button+button{margin-left:6px}canvas{width:100%;height:310px;display:block}.scroll{overflow:auto}table{width:100%;border-collapse:collapse}td,th{text-align:right;padding:7px;border-bottom:1px solid #dae4e8}td:first-child,th:first-child{text-align:left}#warning{color:#9b3622}.small{font-size:.9rem}.legend{font-size:.9rem;display:flex;flex-wrap:wrap;gap:6px 14px}
+
+.equations{list-style:none;padding:0;margin:0;border-top:1px solid #dae4e8}
+.equations li{display:grid;grid-template-columns:4.7em minmax(0,1fr);align-items:baseline;gap:.45em;padding:7px 0;border-bottom:1px solid #dae4e8}
+.equations{font:clamp(1rem,2.4vw,1.2rem)/1.45 Cambria,Georgia,serif}
+.equations .term{display:inline-block;white-space:nowrap}
+.equations .derivative{white-space:nowrap}
+.equations .expanded{display:inline;white-space:normal}
+.equations .factor{display:inline-block;white-space:nowrap}
+.legend-item{display:inline-flex;align-items:baseline;gap:8px}
+.legend-swatch{flex:0 0 22px;height:3px;border-radius:2px;background:var(--line-color);align-self:center}
+.radar-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:12px;list-style:none;padding:0;margin:16px 0 0}
+.radar-list li{min-width:0;padding:12px 8px 8px;border:1px solid #dae4e8;border-radius:8px}
+.radar-list h3{margin:0;text-align:center;font-size:1rem}
+.radar-list canvas{height:248px;max-width:520px;margin-inline:auto}
+.scenario-picker{display:grid;width:max-content;max-width:100%;margin-bottom:8px}.scenario-picker select{min-width:0;width:100%}
+.chart-note{margin:8px 0 0}
+.comparison-panel summary{cursor:pointer;font-weight:700}
+.comparison-panel summary{font-size:1.15rem}
+.mak-data{min-width:0;margin:20px 0 0;padding:0;border:0}
+.mak-data legend{padding:0;font-size:1.15rem;font-weight:700}
+.mak-data p{margin:8px 0 12px}
+.mak-years{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px}
+.mak-years input{width:100%}
+</style>
+<main>
+<h1>Прогнозирование безопасности авиационных транспортных систем</h1>
+<p>Решение системы дифференциальных уравнений для восьми показателей за 2011–2023 годы.</p>
+<section aria-labelledby="model-title">
+<h2 id="model-title">Система дифференциальных уравнений</h2>
+<ul class="equations" aria-label="Восемь уравнений модели">
+  <li><span class="derivative">d<i>X</i>₁/d<i>t</i> =</span><span><span class="term expanded"><span class="factor">(1 − 0,33<i>t</i>)</span> −</span> <span class="term">(0,97 − 0,49<i>X</i>₂)</span> <span class="term">(0,51 + 0,10<i>X</i>₃)</span> <span class="term">(0,53 + 0,06<i>X</i>₄)</span></span></li>
+  <li><span class="derivative">d<i>X</i>₂/d<i>t</i> =</span><span><span class="term expanded">(<span class="factor">(0,63 + 0,37<i>t</i>)</span> + <span class="factor">(1 − 0,23<i>t</i>)</span> + <span class="factor">(0,51 + 0,46<i>t</i>)</span>)</span> <span class="term">(0,75 + 0,08<i>X</i>₄)</span> <span class="term">(0,72 + 0,20<i>X</i>₆)</span> <span class="term">(0,97 − 0,20<i>X</i>₇)</span> <span class="term expanded">− (<span class="factor">(1 − 0,33<i>t</i>)</span> + <span class="factor">(0,60 + 0,40<i>t</i>)</span>)</span> <span class="term">(0,52 + 0,38<i>X</i>₈)</span></span></li>
+  <li><span class="derivative">d<i>X</i>₃/d<i>t</i> =</span><span><span class="term expanded"><span class="factor">(0,51 + 0,46<i>t</i>)</span><wbr>(0,78 − 0,37<i>X</i>₇)</span> <span class="term expanded">− (<span class="factor">(1 − 0,33<i>t</i>)</span> + <span class="factor">(0,60 + 0,40<i>t</i>)</span>)</span> <span class="term">(0,45 + 0,09<i>X</i>₁)</span></span></li>
+  <li><span class="derivative">d<i>X</i>₄/d<i>t</i> =</span><span><span class="term expanded"><span class="factor">(1 − 0,23<i>t</i>)</span><wbr>(0,55 + 0,17<i>X</i>₂)</span> <span class="term">(1,02 − 0,44<i>X</i>₇)</span> <span class="term expanded">− (<span class="factor">(1 − 0,33<i>t</i>)</span> + <span class="factor">(0,60 + 0,40<i>t</i>)</span>)</span> <span class="term">(0,66 + 0,05<i>X</i>₁)</span></span></li>
+  <li><span class="derivative">d<i>X</i>₅/d<i>t</i> =</span><span><span class="term">0,45 + 0,48<i>X</i>₂</span> <span class="term expanded">− <span class="factor">(0,60 + 0,40<i>t</i>)</span></span></span></li>
+  <li><span class="derivative">d<i>X</i>₆/d<i>t</i> =</span><span><span class="term expanded"><span class="factor">(1 − 0,23<i>t</i>)</span><wbr>(1,18 − 0,47<i>X</i>₂)</span> <span class="term expanded">− <span class="factor">(0,60 + 0,40<i>t</i>)</span></span></span></li>
+  <li><span class="derivative">d<i>X</i>₇/d<i>t</i> =</span><span><span class="term expanded"><span class="factor">(1 − 0,23<i>t</i>)</span><wbr>(1,37 − 0,07<i>X</i>₂)</span> <span class="term">(0,59 + 0,22<i>X</i>₃)</span> <span class="term">(1,24 − 0,71<i>X</i>₄)</span> <span class="term expanded">− (<span class="factor">(1 − 0,33<i>t</i>)</span> + <span class="factor">(0,60 + 0,40<i>t</i>)</span>)</span></span></li>
+  <li><span class="derivative">d<i>X</i>₈/d<i>t</i> =</span><span><span class="term expanded"><span class="factor">(0,60 + 0,40<i>t</i>)</span> − (0,87 − 0,02<i>X</i>₂)</span></span></li>
+</ul>
+<p class="small"><i>t</i> = (год − 2011) / 12. Показаны уравнения базового сценария. В сценарии с изменением контроля выражение (0,60 + 0,40<i>t</i>) умножается на коэффициент из формы.</p>
+</section>
+<form id="form">
+<h2>Начальные значения на 2011 год</h2>
+<p class="small">X₂ = 1 соответствует 28 катастрофам в 2011 году. Остальные начальные значения условные и служат для учебного расчёта.</p>
+<div id="conditions" class="fields"></div>
+<h3>Настройки сценариев</h3>
+<div class="fields">
+<label>Множитель контроля F₅<input name="control" type="number" min="0" max="2" step="any" required value="1.10"></label>
+<label>Добавка к начальному X₃<input name="recurrence" type="number" min="0" max="1" step="any" required value="0.10"></label>
+</div>
+<p><button>Рассчитать</button><button type="reset">Сбросить</button><button type="button" id="download">Скачать CSV</button></p>
+<div id="warning" role="alert"></div>
+</form>
+<section>
+<h2>Решение системы дифференциальных уравнений</h2>
+<h3>Динамика X₁–X₈</h3>
+<label class="scenario-picker">Сценарий
+  <select id="dynamics-scenario">
+    <option value="states">Базовый сценарий</option>
+    <option value="controlled">Изменение государственного контроля</option>
+    <option value="repeated">Повышенная повторяемость причин</option>
+  </select>
+</label>
+<div class="legend" id="dynamicsLegend"></div>
+<canvas id="dynamics" role="img" aria-label="График динамики показателей"></canvas>
+<h3>Численное решение по годам</h3>
+<div class="scroll"><table><thead><tr id="solution-head"><th scope="col">Год</th></tr></thead><tbody id="solution-rows"></tbody></table></div>
+</section>
+<section aria-labelledby="radars-title">
+<h2 id="radars-title">Лепестковые диаграммы по годам</h2>
+<p class="small">Каждый год показан на отдельной диаграмме. Для сравнения используется общая шкала.</p>
+<fieldset class="mak-data">
+<legend>Верхние пределы показателей</legend>
+<p class="small">Красный пунктир соединяет условные верхние пределы. Для каждой оси можно задать свой предел от 0 до 1.</p>
+<div id="radar-limits" class="mak-years"></div>
+</fieldset>
+<div class="legend" id="radarLegend"></div>
+<ul class="radar-list" id="radarList" role="list"></ul>
+</section>
+<section>
+<details id="comparison-panel" class="comparison-panel">
+<summary>Сравнение со статистикой МАК</summary>
+<fieldset class="mak-data">
+<legend>Статистика МАК по годам</legend>
+<p class="small" id="mak-hint">Укажите число катастроф за каждый год и нажмите «Рассчитать». Эти значения используются для сравнения с моделью. Масштаб модели фиксирован на уровне 28 катастроф при X₂ = 1.</p>
+<div id="mak-years" class="mak-years" aria-describedby="mak-hint"></div>
+</fieldset>
+<p><button type="submit" form="form">Применить статистику</button></p>
+<h3>Число катастроф в год</h3><div class="legend" id="comparisonLegend"></div><canvas id="comparison" role="img" aria-label="График статистики МАК и трёх сценариев"></canvas><p id="metrics" class="small"></p>
+<h3>Сравнение по годам</h3><div class="scroll"><table><thead><tr><th>Год</th><th>МАК</th><th>Базовый</th><th>Контроль</th><th>Повторяемость</th></tr></thead><tbody id="rows"></tbody></table></div>
+</details>
+</section>
+</main>
+<script id="model">
+const year = Array.from({length:13}, (_,i)=>2011+i);
+const defaultMak = [28,31,19,26,27,28,32,25,25,23,21,15,15];
+const scale = defaultMak[0];
+const initial = [.32,1,.65,.71,.44,.57,.99,.39];
+const names = ["Подготовка на тренажёрах","Число катастроф","Повторяемость причин","Нарушения инструкций","Доля ВС старше 15 лет","Контроль контрафакта","Доля частных ВС","Персонал метеослужб"];
+const add = (x,k,h)=>x.map((v,i)=>v+h*k[i]);
+
+// Правая часть уравнения (3) статьи Асеева и соавторов.
+function derivative(t,x,control) {
+  const [x1,x2,x3,x4,,x6,x7,x8]=x;
+  const f1=.63+.37*t, f2=1-.23*t, f3=1-.33*t, f4=.51+.46*t, f5=(.6+.4*t)*control;
+  return [
+    f3-(.97-.49*x2)*(.51+.10*x3)*(.53+.06*x4),
+    (f1+f2+f4)*(.75+.08*x4)*(.72+.20*x6)*(.97-.20*x7)-(f3+f5)*(.52+.38*x8),
+    f4*(.78-.37*x7)-(f3+f5)*(.45+.09*x1),
+    f2*(.55+.17*x2)*(1.02-.44*x7)-(f3+f5)*(.66+.05*x1),
+    .45+.48*x2-f5,
+    f2*(1.18-.47*x2)-f5,
+    f2*(1.37-.07*x2)*(.59+.22*x3)*(1.24-.71*x4)-(f3+f5),
+    f5-(.87-.02*x2)
+  ];
+}
+
+function integrate(x0,control=1,stepsPerYear=20) {
+  const steps=(year.length-1)*stepsPerYear;
+  const h=1/steps;
+  let x=x0.slice();
+  const series=[x];
+  for(let i=0;i<steps;i++) {
+    const t=i*h;
+    const k1=derivative(t,x,control);
+    const k2=derivative(t+h/2,add(x,k1,h/2),control);
+    const k3=derivative(t+h/2,add(x,k2,h/2),control);
+    const k4=derivative(t+h,add(x,k3,h),control);
+    x=x.map((v,j)=>v+h*(k1[j]+2*k2[j]+2*k3[j]+k4[j])/6);
+    if((i+1)%stepsPerYear===0)series.push(x);
+  }
+  return series;
+}
+
+function metrics(fact,model) {
+  const error=fact.map((value,i)=>model[i]-value);
+  const mean=values=>values.reduce((a,b)=>a+b,0)/values.length;
+  const percentageErrors=error.flatMap((value,i)=>fact[i]>0?[Math.abs(value)/fact[i]]:[]);
+  const mape=percentageErrors.length?100*mean(percentageErrors):null;
+  return [mean(error.map(Math.abs)),Math.sqrt(mean(error.map(value=>value*value))),mape];
+}
+
+function run(x0,control,recurrence) {
+  const states=integrate(x0);
+  const controlled=integrate(x0,control);
+  const altered=x0.slice();
+  altered[2]+=recurrence;
+  const repeated=integrate(altered);
+  const counts=series=>series.map(x=>scale*x[1]);
+  return {states,controlled,repeated,base:counts(states),controlCounts:counts(controlled),repeatCounts:counts(repeated)};
+}
+</script>
+<script>
+const get=id=>document.getElementById(id);
+const symbols=["X₁","X₂","X₃","X₄","X₅","X₆","X₇","X₈"];
+const palette=["#12658b","#b14a17","#69439a","#077456","#a03559","#427f7d","#74612e","#576273"];
+const fmt=(value,digits=2)=>value.toLocaleString("ru-RU",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+let result;
+get("conditions").innerHTML=names.map((name,i)=>'<label>'+symbols[i]+' · '+name+'<input required type="number" min="0" max="2" step="any" name="x'+i+'" value="'+initial[i]+'"></label>').join("");
+get("mak-years").innerHTML=year.map((value,i)=>`
+  <label>${value}<input type="number" name="mak-${value}" form="form" min="0" max="${Number.MAX_SAFE_INTEGER}" step="1" value="${defaultMak[i]}" required></label>
+`).join("");
+get("solution-head").insertAdjacentHTML("beforeend",symbols.map(symbol=>`<th scope="col">${symbol}</th>`).join(""));
+get("radarList").innerHTML=year.map(value=>`
+  <li>
+    <h3>${value}</h3>
+    <canvas id="radar-${value}" role="img" aria-label="${value === year[0] ? 'Исходные значения восьми показателей за ' + value + ' год' : 'Восемь показателей за ' + value + ' год и верхние пределы'}"></canvas>
+  </li>
+`).join("");
+const radarLimitColor="#ba3434";
+const radarLimits=[.84,1,.70,.78,.62,.56,.92,.48];
+get("radar-limits").innerHTML=symbols.map((symbol,i)=>`
+  <label>${symbol}<input type="number" min="0" max="1" step="any" value="${radarLimits[i]}" data-limit="${i}" required></label>
+`).join("");
+legend("radar",[["Значения за год, базовый сценарий",null,palette[0]],["Условный верхний предел",null,radarLimitColor]]);
+
+function surface(id) {
+  const canvas=get(id), w=canvas.clientWidth, h=canvas.clientHeight, dpi=window.devicePixelRatio||1;
+  canvas.width=w*dpi;
+  canvas.height=h*dpi;
+  const ctx=canvas.getContext("2d");
+  ctx.scale(dpi,dpi);
+  ctx.font="12px system-ui";
+  return {ctx,w,h};
+}
+
+function path(ctx,points,color,width=1,close=false) {
+  ctx.beginPath();
+  ctx.strokeStyle=color;
+  ctx.lineWidth=width;
+  points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));
+  if(close)ctx.closePath();
+  ctx.stroke();
+}
+
+function legend(id,series) {
+  get(id+"Legend").innerHTML=series.map(([label,,color])=>`
+    <span class="legend-item"><span class="legend-swatch" style="--line-color:${color}" aria-hidden="true"></span>${label}</span>
+  `).join("");
+}
+
+function lineChart(id,series,digits) {
+  const {ctx,w,h}=surface(id);
+  const values=series.flatMap(([,data])=>data);
+  const low=Math.min(0,...values), high=Math.max(.001,...values);
+  const last=year.length-1;
+  const labelWidth=Math.max(...series.map(([label,,,shortLabel])=>ctx.measureText(shortLabel||label).width));
+  const right=w-labelWidth-23;
+  const x=i=>47+(right-47)*i/last, y=v=>h-29-(h-41)*(v-low)/(high-low);
+  ctx.fillStyle="#304955";
+  ctx.textAlign="right";
+  for(let i=0;i<=4;i++) {
+    const value=low+(high-low)*i/4;
+    path(ctx,[[x(0),y(value)],[x(last),y(value)]],"#d7e2e7");
+    ctx.fillText(fmt(value,digits),x(0)-5,y(value)+4);
+  }
+  ctx.textAlign="center";
+  year.forEach((v,i)=>{if(i%(w<500?3:2)===0)ctx.fillText(v,x(i),h-10);});
+  for(const [,data,color] of series) {
+    const points=data.map((v,i)=>[x(i),y(v)]);
+    path(ctx,points,color,2);
+    ctx.fillStyle=color;
+    for(const [px,py] of points) {
+      ctx.beginPath();
+      ctx.arc(px,py,2.3,0,2*Math.PI);
+      ctx.fill();
+    }
+  }
+  const labels=series.map(([label,data,color,shortLabel])=>({
+    label:shortLabel||label, color, endY:y(data[last])
+  })).sort((a,b)=>a.endY-b.endY);
+  ctx.textAlign="left";
+  ctx.textBaseline="middle";
+  const spacing=16;
+  let previous=8-spacing;
+  labels.forEach(({label,color,endY},i)=>{
+    const bottom=h-29-(labels.length-1-i)*spacing;
+    const labelY=Math.min(bottom,Math.max(endY,previous+spacing));
+    path(ctx,[[right,endY],[right+9,labelY]],color);
+    ctx.fillStyle=color;
+    ctx.fillText(label,right+12,labelY);
+    previous=labelY;
+  });
+  legend(id,series);
+}
+
+function radar(value, values, low, high) {
+  const {ctx,w,h}=surface("radar-"+value);
+  const r=Math.max(1,Math.min(w/2-28,h/2-27));
   function point(i,fraction) {
     const angle=i*Math.PI/4-Math.PI/2;
     return [w/2+r*fraction*Math.cos(angle),h/2+r*fraction*Math.sin(angle)];
